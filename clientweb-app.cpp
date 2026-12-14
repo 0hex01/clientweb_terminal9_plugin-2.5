@@ -6364,20 +6364,21 @@ static void prepare_bash_rc(ClientWeb *app, const gchar *shell)
         "            return h.read().strip().rsplit('/', 1)[-1]\n"
         "    except OSError:\n"
         "        return ''\n"
-        "handoff = ''\n"
-        "p = root\n"
-        "for _ in range(16):\n"
-        "    try:\n"
-        "        with open('/proc/%d/stat' % p, 'rb') as h:\n"
-        "            p = int(h.read().rsplit(b')', 1)[1].split()[1])\n"
-        "    except (OSError, IndexError, ValueError):\n"
-        "        break\n"
-        "    if p <= 1:\n"
-        "        break\n"
-        "    leaf = pane_leaf(p)\n"
-        "    if leaf.startswith('pane') and tag not in leaf:\n"
-        "        handoff = leaf\n"
-        "        break\n"
+        "handoff = os.environ.get('TERMINAL9_PANE_HANDOFF', '')\n"
+        "if not handoff:\n"
+        "    p = root\n"
+        "    for _ in range(16):\n"
+        "        try:\n"
+        "            with open('/proc/%d/stat' % p, 'rb') as h:\n"
+        "                p = int(h.read().rsplit(b')', 1)[1].split()[1])\n"
+        "        except (OSError, IndexError, ValueError):\n"
+        "            break\n"
+        "        if p <= 1:\n"
+        "            break\n"
+        "        leaf = pane_leaf(p)\n"
+        "        if leaf.startswith('pane') and tag not in leaf:\n"
+        "            handoff = leaf\n"
+        "            break\n"
         "def foreign_pane(pid):\n"
         "    leaf = pane_leaf(pid)\n"
         "    if not leaf.startswith('pane') or tag in leaf:\n"
@@ -6402,23 +6403,23 @@ static void prepare_bash_rc(ClientWeb *app, const gchar *shell)
         "        todo += [c for c, pp in ppid.items() if pp == p]\n"
         "    return seen\n"
         "import time\n"
-        "for _ in range(8):\n"
+        "for _ in range(20):\n"
+        "    strays = [p for p in tree() if tag not in pane_leaf(p)]\n"
         "    fds = array.array('i')\n"
-        "    for p in tree():\n"
+        "    for p in strays:\n"
         "        try:\n"
         "            fds.append(os.pidfd_open(p))\n"
         "        except (OSError, AttributeError):\n"
         "            pass\n"
-        "    if not fds:\n"
-        "        break\n"
-        "    try:\n"
-        "        s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)\n"
-        "        s.settimeout(3)\n"
-        "        s.connect(mode)\n"
-        "        s.sendmsg([b'join'], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, fds)])\n"
-        "        s.close()\n"
-        "    except OSError:\n"
-        "        pass\n"
+        "    if fds:\n"
+        "        try:\n"
+        "            s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)\n"
+        "            s.settimeout(3)\n"
+        "            s.connect(mode)\n"
+        "            s.sendmsg([b'join'], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, fds)])\n"
+        "            s.close()\n"
+        "        except OSError:\n"
+        "            pass\n"
         "    time.sleep(0.4)\n"
         "__CW_JOIN__\n"
         "  )\n"
@@ -6679,12 +6680,31 @@ static GtkWidget *make_terminal_page(ClientWeb *app)
        inherit the declaration. */
     envv = g_environ_setenv(envv, "TERMINAL9_PANE_PRIVATE",
                             pane_private_env ? "1" : "", TRUE);
-    /* Self-owned: this window is the root of its spawned-window chain, not
-       the pane/window it was launched from — so an ancestor window's
-       close-child-windows can't reach the plugin window or anything its
-       pane spawns. CEF wiped environ, so re-add it explicitly like the
-       privacy marker. */
-    envv = g_environ_setenv(envv, "TERM9_OWNER", self_owner, TRUE);
+    /* The pane's join script cannot discover this window's starting pane by
+       walking PPIDs — the window daemonizes (ppid 1) — so export our
+       current cgroup leaf: it is the spawning pane the join must move our
+       whole process tree (CEF helpers included) out of. */
+    {
+        g_autofree gchar *cg = nullptr;
+        if (g_file_get_contents("/proc/self/cgroup", &cg, nullptr, nullptr) &&
+            cg) {
+            g_strchomp(cg);
+            const gchar *leaf = strrchr(cg, '/');
+            leaf = leaf ? leaf + 1 : cg;
+            if (g_str_has_prefix(leaf, "pane"))
+                envv = g_environ_setenv(envv, "TERMINAL9_PANE_HANDOFF",
+                                        leaf, TRUE);
+        }
+    }
+    /* Self-owned: windows spawned from this pane chain under THIS window's
+       pid, not the window/pane it was launched from — so an ancestor
+       window's close-child-windows cannot reach them. CEF wiped environ,
+       so re-add it explicitly like the privacy marker. */
+    {
+        char self_id[32];
+        g_snprintf(self_id, sizeof self_id, "%ld", (long)getpid());
+        envv = g_environ_setenv(envv, "TERM9_OWNER", self_id, TRUE);
+    }
     envv = g_environ_setenv(envv, "CLIENTWEB_SOCKET",
                             app->socket_path ? app->socket_path : "", TRUE);
     envv = g_environ_setenv(envv, "CLIENTWEB_PRIVATE_MODE",
