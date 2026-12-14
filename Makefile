@@ -17,14 +17,14 @@ clientweb-native-plugin: clientweb-native.so
 clientweb-app: clientweb-app.cpp terminal9-native-plugin.h cef-browser-helper.bin Makefile
 	$(CXX) $(CXXFLAGS) $(GTK_VTE_CFLAGS) \
 		-DCLIENTWEB_CEF_ROOT='"$(CEF_ROOT)"' \
-		-I$(CEF_ROOT) -I$(CEF_ROOT)/include -I$(CEF_ROOT)/include/internal \
+		-isystem $(CEF_ROOT) -isystem $(CEF_ROOT)/include -isystem $(CEF_ROOT)/include/internal \
 		-o $@ $< $(CEF_WRAPPER) -L$(CEF_ROOT)/Release \
 		-Wl,-rpath,$(CEF_ROOT)/Release -lcef $(GTK_VTE_LIBS) -lX11 -ldl -pthread
 
 clientweb-native.so: clientweb-app.cpp terminal9-native-plugin.h cef-browser-helper.bin Makefile
 	$(CXX) $(CXXFLAGS) $(PLUGIN_CFLAGS) -fPIC -shared \
 		-DCLIENTWEB_CEF_ROOT='"$(CEF_ROOT)"' \
-		-I$(CEF_ROOT) -I$(CEF_ROOT)/include -I$(CEF_ROOT)/include/internal \
+		-isystem $(CEF_ROOT) -isystem $(CEF_ROOT)/include -isystem $(CEF_ROOT)/include/internal \
 		-o $@ $< $(CEF_WRAPPER) -L$(CEF_ROOT)/Release \
 		-Wl,-rpath,$(CEF_ROOT)/Release -lcef $(PLUGIN_LIBS) -lX11 -ldl -pthread
 
@@ -41,7 +41,7 @@ prepare-cef-runtime:
 cef-browser-helper.bin: cef/cef_browser_helper.cpp Makefile | prepare-cef-runtime
 	$(CXX) -O2 -Wall -Wextra -std=c++20 -fPIC $(GTK_VTE_CFLAGS) \
 		-DCLIENTWEB_CEF_ROOT='"$(CEF_ROOT)"' \
-		-I$(CEF_ROOT) -I$(CEF_ROOT)/include -I$(CEF_ROOT)/include/internal \
+		-isystem $(CEF_ROOT) -isystem $(CEF_ROOT)/include -isystem $(CEF_ROOT)/include/internal \
 		-o $@ $< $(CEF_WRAPPER) -L$(CEF_ROOT)/Release -Wl,-rpath,$(CEF_ROOT)/Release \
 		-lcef $(GTK_VTE_LIBS) -lX11 -ldl -pthread
 

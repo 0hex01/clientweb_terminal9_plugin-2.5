@@ -560,7 +560,7 @@ static void on_web_size_allocate(GtkWidget *, GtkAllocation *, gpointer);
 static gboolean on_web_draw(GtkWidget *, cairo_t *, gpointer);
 static void on_title_changed(GObject *object, GParamSpec *spec, gpointer data);
 static gboolean on_web_decide_policy(GtkWidget *, gpointer, gint, gpointer);
-static GtkWidget *on_web_view_create(GtkWidget *, gpointer, gpointer);
+static G_GNUC_UNUSED GtkWidget *on_web_view_create(GtkWidget *, gpointer, gpointer);
 static gboolean on_web_context_menu(GtkWidget *, gpointer, GdkEvent *,
                                     gpointer, gpointer);
 static void on_web_context_download_started(GObject *, GObject *, gpointer);
@@ -3530,7 +3530,7 @@ static gboolean auto_recover_unresponsive_web_view(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-static void on_web_process_responsiveness_changed(GObject *object,
+static void G_GNUC_UNUSED on_web_process_responsiveness_changed(GObject *object,
                                                   GParamSpec *,
                                                   gpointer data)
 {
@@ -4096,7 +4096,7 @@ static gboolean on_web_focus_change(GtkWidget *widget, GdkEventFocus *event,
     return FALSE;
 }
 
-static void on_web_mouse_target_changed(GtkWidget *, gpointer hit_test,
+static void G_GNUC_UNUSED on_web_mouse_target_changed(GtkWidget *, gpointer hit_test,
                                         guint modifiers, gpointer data)
 {
     if (debug_enabled()) {
@@ -4161,7 +4161,7 @@ static void on_title_changed(GObject *object, GParamSpec *, gpointer data)
         set_window_title(app->owner, window_title.c_str());
 }
 
-static gboolean on_web_decide_policy(GtkWidget *view, gpointer decision,
+static gboolean G_GNUC_UNUSED on_web_decide_policy(GtkWidget *view, gpointer decision,
                                      gint decision_type, gpointer data)
 {
     auto *app = static_cast<ClientWeb *>(data);
@@ -4193,7 +4193,7 @@ static gboolean on_web_decide_policy(GtkWidget *view, gpointer decision,
     return FALSE;
 }
 
-static gboolean on_web_context_menu(GtkWidget *, gpointer menu, GdkEvent *,
+static gboolean G_GNUC_UNUSED on_web_context_menu(GtkWidget *, gpointer menu, GdkEvent *,
                                     gpointer hit_test, gpointer data)
 {
     auto *app = static_cast<ClientWeb *>(data);
@@ -6202,7 +6202,7 @@ static BrowserSubtab *create_browser_subtab(ClientWeb *app, const gchar *uri,
     return subtab;
 }
 
-static GtkWidget *on_web_view_create(GtkWidget *view, gpointer action,
+static G_GNUC_UNUSED GtkWidget *on_web_view_create(GtkWidget *view, gpointer action,
                                      gpointer data)
 {
     auto *app = static_cast<ClientWeb *>(data);
