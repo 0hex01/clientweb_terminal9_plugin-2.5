@@ -6900,6 +6900,10 @@ static gboolean gate_join_poll(gpointer data)
     app->gate_join_source = 0;
     if (app->gate_nav_deferred) {
         app->gate_nav_deferred = false;
+        // Realize the browser only now: every CEF helper spawned from here
+        // on is born in the pane cgroup, so its sockets are owned by this
+        // pane's gate rather than the spawning pane's.
+        show_browser(app);
         // The initial about:blank subtab rewrites the address entry on load
         // finish, so the deferred URI must come from gate_pending_uri —
         // load_address normalizes it and fires the real navigation.
@@ -6970,7 +6974,11 @@ static ClientWeb *create_tab(ClientWebWindow *owner, const gchar *uri,
             // First load goes through the pane's gate: wait (see
             // gate_join_poll) until the broker has moved this window into
             // the pane cgroup, otherwise the homepage would slip past the
-            // approval prompt the pane just enabled.
+            // approval prompt the pane just enabled. The browser itself is
+            // deferred too: realizing the CEF view now would spawn the
+            // network service inside the parent pane, and a socket keeps
+            // the cgroup it was created in — its approval prompt would
+            // forever belong to the spawning pane.
             tab->gate_nav_deferred = true;
             tab->gate_pending_private = private_mode;
             tab->gate_pending_uri = uri;
@@ -6978,8 +6986,8 @@ static ClientWeb *create_tab(ClientWebWindow *owner, const gchar *uri,
             tab->gate_join_source = g_timeout_add(50, gate_join_poll, tab);
         } else {
             load_address(tab, private_mode);
+            show_browser(tab);
         }
-        show_browser(tab);
         tab->focus_source_id = g_idle_add(focus_terminal, tab);
     } else if (uri) {
         vte_terminal_feed(VTE_TERMINAL(tab->terminal),
