@@ -118,6 +118,7 @@ static bool native_plugin_mode = false;
 // Captured at process entry, before CEF scrubs /proc/self/environ: the
 // spawning pane's privacy declaration (see terminal9-native-plugin.h).
 static bool pane_private_env = false;
+static gchar self_owner[32] = "";
 
 struct TerminalCell {
     long col = 0;
@@ -6678,6 +6679,12 @@ static GtkWidget *make_terminal_page(ClientWeb *app)
        inherit the declaration. */
     envv = g_environ_setenv(envv, "TERMINAL9_PANE_PRIVATE",
                             pane_private_env ? "1" : "", TRUE);
+    /* Self-owned: this window is the root of its spawned-window chain, not
+       the pane/window it was launched from — so an ancestor window's
+       close-child-windows can't reach the plugin window or anything its
+       pane spawns. CEF wiped environ, so re-add it explicitly like the
+       privacy marker. */
+    envv = g_environ_setenv(envv, "TERM9_OWNER", self_owner, TRUE);
     envv = g_environ_setenv(envv, "CLIENTWEB_SOCKET",
                             app->socket_path ? app->socket_path : "", TRUE);
     envv = g_environ_setenv(envv, "CLIENTWEB_PRIVATE_MODE",
@@ -7321,6 +7328,8 @@ int main(int argc, char **argv)
 {
     pane_private_env =
         g_strcmp0(g_getenv("TERMINAL9_PANE_PRIVATE"), "1") == 0;
+    g_snprintf(self_owner, sizeof self_owner, "%ld", (long)getpid());
+    g_setenv("TERM9_OWNER", self_owner, TRUE);
     cef_main_args = CefMainArgs(argc, argv);
 #ifdef GDK_WINDOWING_X11
     if (const gchar *socket_id = g_getenv("CLIENTWEB_GTK_PLUG_ID")) {
